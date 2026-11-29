@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Playoff race · Pennant Math</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="assets/fonts.css"><link rel="stylesheet" href="assets/site.css">
+<link rel="icon" type="image/png" href="assets/favicon.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"></head>
+<body data-page="race"><header id="hd"><h1>Pennant Math</h1></header><main>
+<div class="bar"><span id="sp"></span><label>Odds <select id="metric"><option value="po">Make the playoffs</option><option value="dv">Win the division</option><option value="wc">Wild card</option></select></label>
+<label>View <select id="view"><option value="heat">Heat map, all teams</option><option value="lines">Lines, your teams</option></select></label><span id="asof" class="note"></span></div>
+<div id="msg" class="warn" style="display:none"></div>
+<section id="pic"></section>
+<section><div id="heatBox"></div><div id="lineBox" hidden><div class="cv"><canvas id="lineCv"></canvas></div><p class="note" id="lineNote"></p></div>
+<p class="note">Each cell is a team's chance, in percent, as of that date, from simulating the rest of the season with Elo ratings. Darker green is more likely. Click a cell to see that day's games. Wild card odds are the chance of making the playoffs without winning the division.</p></section>
+<div id="digest"></div>
+<p class="note">Game data from BALLDONTLIE. Pennant Math is an independent fan project and is not affiliated with or endorsed by Major League Baseball or any team.</p></main>
+<script src="assets/site.js"></script></body></html>

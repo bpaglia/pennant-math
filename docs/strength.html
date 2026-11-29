@@ -21,10 +21,11 @@ details{position:relative}details[open] .pick{display:grid}.pick{display:none;po
 th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
 th{cursor:pointer;color:var(--mut);font-weight:600}tr.sel td{background:#fff7d6}tr.grp td{background:var(--bg);font-weight:600;text-align:left}
 .note{color:var(--mut);font-size:12.5px;margin:8px 0 0}.pos{color:#157347}.neg{color:#b42318}#msg{padding:16px;color:#b42318}#msg:empty{display:none}header a{color:#fff}nav{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px;font-size:14px}nav a{opacity:.8;text-decoration:none}nav a.on{opacity:1;font-weight:700;border-bottom:2px solid #fff}
-.best{font-weight:700;color:#157347}.grid{align-items:start}#cmpT{width:auto;min-width:45%}#cmpT td:first-child{padding-right:36px}</style>
+.best{font-weight:700;color:#157347}.grid{align-items:start}#cmpT{width:auto;min-width:45%}#cmpT td:first-child{padding-right:36px}nav details.menu{position:relative;display:inline-block;margin-left:16px}nav summary{list-style:none;color:#fff;opacity:.85;cursor:pointer;display:inline;padding:0;border:0;background:none;font:inherit}nav summary::-webkit-details-marker{display:none}nav summary:after{content:' ▾'}nav details.on summary{opacity:1;border-bottom:2px solid #fff}nav details[open] .drop{display:flex}.drop{display:none;position:absolute;z-index:10;top:26px;left:-12px;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 0;min-width:190px;box-shadow:0 8px 24px #0002}.drop a{color:var(--ink)!important;margin:0!important;padding:6px 14px;opacity:1!important;white-space:nowrap;border:0!important;font-weight:400!important}.drop a.on{font-weight:700!important}.drop a:hover{background:var(--bg);text-decoration:none}
+</style>
 <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="assets/fonts.css"><link rel="icon" type="image/png" href="assets/favicon.png"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"></head>
 <body>
-<header><h1><a href="index.html"><img src="assets/logo-header.png" alt="Pennant Math" style="height:38px;width:auto;display:block"></a></h1><p><span id="asof">Loading…</span></p><nav id="nv"><a href="index.html">Home</a><a href="strength.html" class="on">Strength &amp; luck</a><a href="offense.html">Offense</a><a href="pitching.html">Pitching &amp; defense</a><a href="gameflow.html">Game flow</a><a href="closegames.html">Close games</a><a href="archive.html">Scoreboard</a><a href="methods.html">How it works</a></nav></header>
+<header><h1><a href="index.html"><img src="assets/logo-header.png" alt="Pennant Math" style="height:38px;width:auto;display:block"></a></h1><p><span id="asof">Loading…</span></p><nav id="nv"><a href="index.html">Home</a><a href="race.html">Playoff race</a><a href="archive.html">Scoreboard</a><details class="menu on"><summary>Team stats</summary><div class="drop"><a href="strength.html" class="on">Strength &amp; luck</a><a href="offense.html">Offense</a><a href="pitching.html">Pitching &amp; defense</a><a href="gameflow.html">Game flow</a><a href="closegames.html">Close games</a></div></details><a href="methods.html">How it works</a></nav></header>
 <main>
 <section><div class="bar">
  <label>Season <select id="season"></select></label>
@@ -42,12 +43,8 @@ th{cursor:pointer;color:var(--mut);font-weight:600}tr.sel td{background:#fff7d6}
 </div>
 <section><h2>Standings</h2><div class="bar"><select id="view"><option value="division">By division</option><option value="league">By league</option><option value="overall">Overall</option></select>
 <label><input type="checkbox" id="only"> Selected teams only</label></div><div class="scroll"><table id="tbl"></table></div>
-<p class="note">Luck = actual wins minus expected wins. Elo is an opponent-adjusted strength rating (1500 is average). Pennant Score (0 to 100) blends results, underlying strength, and outlook. 1-run: record in one-run games, with ↓ for an unusually good record likely to slip and ↑ for an unusually poor one likely to improve. Home RD and Road RD: run differential at home and away. vs .500+: record against teams above .500. Click a column to sort. Details are in How it works.</p></section>
-<div class="grid">
- <section id="oddsA"><h2 id="oddsT">Playoff odds</h2><div class="cv tall" id="oddsCv"><canvas id="oddsBar"></canvas></div><div id="field" hidden></div><p class="note" id="oddsNote"></p></section>
- <section id="oddsB"><h2>Playoff odds over the season</h2><div class="cv"><canvas id="oddsLine"></canvas></div>
- <p class="note">Odds come from simulating the rest of the season 10,000 times using Elo ratings. Backtested on 2023 to 2026.</p></section>
-</div>
+<p class="note">Luck = actual wins minus expected wins. Elo is an opponent-adjusted strength rating (1500 is average). Pennant Score (0 to 100) blends results, underlying strength, and outlook. 1-run: record in one-run games, with ↓ for an unusually good record likely to slip and ↑ for an unusually poor one likely to improve. Home RD and Road RD: run differential at home and away. vs .500+: record against teams above .500. Shading compares each column across the 30 teams: green is better, red is worse, blue is neutral. Click a column to sort. Details are in How it works.</p></section>
+<p class="note">Playoff odds and the race for the field now live on the <a href="race.html">Playoff race</a> page.</p>
 <p class="note">Game data from BALLDONTLIE. Pennant Math is an independent fan project and is not affiliated with or endorsed by Major League Baseball or any team.</p>
 </main>
 <script>
@@ -64,7 +61,7 @@ function chosen(){const r=rows();let c=r.filter(t=>sel.includes(t.abbreviation))
 function save(){const p=new URLSearchParams();if(sel.length)p.set('teams',sel.join(','));p.set('season',season);history.replaceState(null,'','?'+p);try{localStorage.setItem('pm_teams',sel.join(','))}catch(e){}}
 function render(){save();$('#pickSum').textContent=sel.length?sel.join(', '):'Pick your teams';
  $('#asof').textContent=`Season ${season} · through ${D.standings.seasons[season].as_of}${D.standings.seasons[season].complete?' (final)':''}`;
- cards();compare();scatter();table();momentum();odds()}
+ cards();compare();scatter();table();momentum()}
 function cards(){const m=rows().filter(t=>sel.includes(t.abbreviation));$('#mine').hidden=!m.length;
  $('#cards').innerHTML=m.map(t=>{const o=oddsRow(t),e=elo(t),s=sc(t),od=o?(o.p_playoffs>=.9995?'In':o.p_playoffs<=.0005?'Out':pct(o.p_playoffs)):'–';
  const r=['th','st','nd','rd'];return `<div class="card" style="--c:${col(t.abbreviation)}"><b>${t.name}</b><dl><dt>Record</dt><dd>${t.wins}-${t.losses}</dd>
@@ -96,20 +93,14 @@ function table(){const v=$('#view').value,only=$('#only').checked,hasO=D.odds&&D
  <td class="${t.run_diff>=0?'pos':'neg'}">${f1(t.run_diff)}</td><td>${t.pyth_wins==null?'–':t.pyth_wins.toFixed(1)}</td><td class="${r1(t.luck)>=0?'pos':'neg'}">${f1(t.luck)}</td><td>${elo(t)==null?'–':elo(t).toFixed(0)}</td><td>${(sc(t)||{}).score==null?'–':sc(t).score.toFixed(0)}</td><td>${t.one_run_wins}-${t.one_run_losses}${arrow(t)}</td><td>${t.extra_wins}-${t.extra_losses}</td><td class="${t.home_run_diff>=0?'pos':'neg'}">${f1(t.home_run_diff)}</td><td class="${t.road_run_diff>=0?'pos':'neg'}">${f1(t.road_run_diff)}</td><td>${t.vs_winning_wins}-${t.vs_winning_losses}</td>${hasO?`<td>${io((oddsRow(t)||{}).p_playoffs)}</td>`:''}</tr>`;
  $('#tbl').innerHTML=`<tr>${cols.map(c=>`<th data-k="${c[0]}">${c[1]}${c[0]===sortKey?(sortDir<0?' ▼':' ▲'):''}</th>`).join('')}</tr>`+
  groups.map(g=>(g?`<tr class="grp"><td colspan="${cols.length}">${g}</td></tr>`:'')+r.filter(t=>key(t)===g).sort(cmp).map(line).join('')).join('');
- document.querySelectorAll('#tbl th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;sortDir=k===sortKey?-sortDir:(k==='name'?1:-1);sortKey=k;table()})}
+ document.querySelectorAll('#tbl th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;sortDir=k===sortKey?-sortDir:(k==='name'?1:-1);sortKey=k;table()});shadeStandings()}
 function momentum(){const R=D.rolling_rd&&D.rolling_rd.seasons[season];if(!R)return;const c=chosen();
  mk('momentum',{type:'line',data:{labels:Array.from({length:Math.max(...c.map(t=>(R[t.team_id]||[]).length))},(_,i)=>i+1),
  datasets:c.map((t,i)=>({label:t.abbreviation,data:(R[t.team_id]||[]).map(e=>e[2]),borderColor:sel.length?col(t.abbreviation):PAL[i],pointRadius:0,borderWidth:2,tension:.2}))},
  options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{x:{title:{display:true,text:'Game number'},ticks:{maxTicksLimit:10}},y:{title:{display:true,text:'Run differential, last 30 games'}}}}})}
-function odds(){const has=D.odds&&D.odds.meta.season==season;$('#oddsA').hidden=!has;const done=has&&D.odds.teams.every(t=>t.p_playoffs<=.0005||t.p_playoffs>=.9995);
- $('#oddsCv').hidden=done;$('#field').hidden=!done;$('#oddsT').textContent=done?'Playoff field':'Playoff odds';
- if(done){const g=l=>D.odds.teams.filter(t=>t.league===l&&t.p_playoffs>=.9995).map(t=>t.abbreviation).join(', ');$('#field').innerHTML=`<p><b>American League:</b> ${g('American')}</p><p><b>National League:</b> ${g('National')}</p>`;$('#oddsNote').textContent=`Final field after ${D.odds.meta.as_of}. During the season this shows each team's chance.`}
- if(has&&!done){const o=[...D.odds.teams].sort((a,b)=>b.p_playoffs-a.p_playoffs);
- mk('oddsBar',{type:'bar',data:{labels:o.map(t=>t.abbreviation),datasets:[{data:o.map(t=>t.p_playoffs),backgroundColor:o.map(t=>sel.includes(t.abbreviation)?col(t.abbreviation):GREY)}]},
- options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{min:0,max:1,ticks:{callback:v=>pct(v)}}}}});$('#oddsNote').textContent=`As of ${D.odds.meta.as_of}.`}
- const H=D.odds_history&&D.odds_history.seasons[season];$('#oddsB').hidden=!H;if(!H)return;const c=chosen().filter(t=>H.p_playoffs[t.team_id]);
- mk('oddsLine',{type:'line',data:{labels:H.dates,datasets:c.map((t,i)=>({label:t.abbreviation,data:H.p_playoffs[t.team_id],borderColor:sel.length?col(t.abbreviation):PAL[i],pointRadius:2,borderWidth:2,tension:.2}))},
- options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{y:{min:0,max:1,ticks:{callback:v=>pct(v)}},x:{ticks:{maxTicksLimit:8}}}}})}
+function shadeStandings(){const heat={wins:1,losses:-1,win_pct:1,run_diff:1,pyth_wins:1,luck:0,elo:1,score:1,hrd:1,rrd:1},hs=[...document.querySelectorAll('#tbl tr:first-child th')],rs=[...document.querySelectorAll('#tbl tr:not(.grp)')].slice(1);
+ hs.forEach((h,i)=>{const d=heat[h.dataset.k];if(d===undefined)return;const v=rs.map(r=>parseFloat((r.children[i]||{}).textContent)),ok=v.filter(x=>!isNaN(x)),lo=Math.min(...ok),hi=Math.max(...ok);if(!ok.length||hi===lo)return;
+  rs.forEach((r,j)=>{if(isNaN(v[j]))return;let k=(v[j]-lo)/(hi-lo);const c=r.children[i];if(d===0){c.style.background=`rgba(31,119,180,${(k*.32).toFixed(2)})`;return}if(d===-1)k=1-k;c.style.background=k>=.5?`rgba(21,115,71,${((k-.5)*.7).toFixed(2)})`:`rgba(180,35,24,${((.5-k)*.7).toFixed(2)})`})})}
 function picker(){const g={};rows().forEach(t=>(g[`${t.league==='American'?'AL':'NL'} ${t.division}`]??=[]).push(t));
  $('#pick').innerHTML=Object.keys(g).sort().map(k=>`<h4>${k}</h4>`+g[k].map(t=>`<label><input type="checkbox" value="${t.abbreviation}" ${sel.includes(t.abbreviation)?'checked':''}> ${t.name}</label>`).join('')).join('');
  $('#pick').onchange=e=>{const now=[...document.querySelectorAll('#pick input:checked')].map(i=>i.value);sel=[...sel.filter(a=>now.includes(a)),...now.filter(a=>!sel.includes(a))];render()}}
