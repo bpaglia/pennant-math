@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pennant Math</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="stylesheet" href="assets/site.css">
+<link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+</head>
+<body data-page="home">
+<header id="hd"><h1>Pennant Math</h1></header>
+<main>
+  <div id="scoreRow"><div class="stripx" id="scores"></div></div>
+
+  <div class="bar">
+    <span id="sp"></span>
+    <details>
+      <summary id="pickSum">Pick your teams</summary>
+      <div class="pick" id="pick"></div>
+    </details>
+    <button id="clear">Clear</button>
+    <span id="asof" class="note"></span>
+  </div>
+
+  <div id="msg" class="warn" style="display:none"></div>
+  <section id="mine" hidden></section>
+
+  <!-- 2. The State of MLB -->
+  <section id="state-mlb"></section>
+
+  <!-- 3. The Pennant Picture -->
+  <section id="pennant-picture"></section>
+
+  <!-- 4. The Big Picture -->
+  <section id="big-picture" class="callout"></section>
+
+  <!-- 5. How Competitive Is Baseball? -->
+  <section id="competitive-mlb"></section>
+
+  <!-- 6. Strength vs. Luck -->
+  <section id="strength-luck-home"></section>
+
+  <!-- 7. Today's Games -->
+  <section id="todays-games"></section>
+
+  <!-- 8. Numbers Worth Knowing -->
+  <section id="numbers-worth"></section>
+
+  <!-- 9. Explore Pennant Math -->
+  <section id="explore-pm"></section>
+
+  <p class="note">Game data from BALLDONTLIE. Pennant Math is an independent fan project and is not affiliated with or endorsed by Major League Baseball or any team.</p>
+</main>
+<script src="assets/site.js"></script>
+</body>
+</html>
