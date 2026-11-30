@@ -1,6 +1,6 @@
 (()=>{
 const $=s=>document.querySelector(s),PAL=['#1f77b4','#d62728','#2ca02c','#ff7f0e','#9467bd','#8c564b'],GREY='#b9c0cc',D={},CH={},P=new URLSearchParams(location.search);
-let sel=[],season;
+let sel=[],season,MLB=null;
 const G=t=>t.games||1,rt=(a,b)=>a/(b||1),pg=document.body.dataset.page;
 const LG=t=>t.line_games>0,sm=(a,i,j)=>a.slice(i,j).reduce((x,y)=>x+y,0),rec=(w,l)=>`${w}-${l}`;
 const sc=t=>((D.scores&&D.scores.seasons&&D.scores.seasons[season])||{})[t.team_id];
@@ -131,12 +131,16 @@ function renderStateOfMlb(a){
  }
  const oneRunGames=Math.round(active.reduce((s,t)=>s+(t.one_run_wins||0)+(t.one_run_losses||0),0)/2);
  const closePct=totalGames?100*(oneRunGames/totalGames):null;
+ const lg=(MLB&&MLB.league)||{};
+ const hrPg=lg.hr_per_game!=null?Number(lg.hr_per_game).toFixed(2):'–';
+ const avgVal=lg.avg!=null?Number(lg.avg).toFixed(3).replace(/^0/,''):'–';
+ const kPct=lg.k_pct!=null?Number(lg.k_pct).toFixed(1)+'%':'–';
  const dateLabel=a.as_of?fmtD(a.as_of):'n/a';
  const cards=[
   ['Runs / game',runsPerTeamGame!=null?runsPerTeamGame.toFixed(2):'–',rpgNote],
-  ['Home runs / game',null,'Requires box-score/stats feed'],
-  ['Batting average',null,'Requires box-score/stats feed'],
-  ['Strikeout rate',null,'Requires box-score/stats feed'],
+  ['Home runs / game',hrPg,'MLB Stats API · per team/game'],
+  ['Batting average',avgVal,'MLB Stats API · MLB hitting'],
+  ['Strikeout rate',kPct,'MLB Stats API · K / PA'],
   ['Close-game %',closePct!=null?closePct.toFixed(1)+'%':'–','Games decided by 1 run']
  ];
  el.innerHTML=`<div class="sec-head"><h2>The State of MLB</h2><span class="sec-sub">Through ${dateLabel} · ${totalGames} games played${a.complete?' (final)':''}</span></div>`+
@@ -240,17 +244,27 @@ function renderTeamLeaders(){
  const el=$('#team-leaders');if(!el)return;
  const active=rows().filter(t=>t.games>0);
  if(!active.length)return;
- const topBy=(fn,dir,fmt)=>[...active].sort((a,b)=>(fn(b)-fn(a))*dir).slice(0,3).map(t=>`<tr class="${sel.includes(t.abbreviation)?'sel':''}"><td>${t.abbreviation}</td><td>${fmt(fn(t))}</td></tr>`).join('');
- const offRows=topBy(t=>t.runs_scored/G(t),1,v=>v.toFixed(2));
- const pitRows=topBy(t=>t.runs_allowed/G(t),-1,v=>v.toFixed(2));
- const defRows=topBy(t=>t.errors/G(t),-1,v=>v.toFixed(3));
- const brRows=LG(active[0])?topBy(t=>100*t.scoring_innings/Math.max(1,t.innings_batted),1,v=>v.toFixed(1)+'%'):'';
- el.innerHTML=`<div class="sec-head"><h2>Club &amp; Player Leaders</h2><span class="sec-sub">Available free pipeline metrics · advanced rate/player stats noted below</span></div>`+
+ const mTeams=(MLB&&MLB.teams)||{};
+ const withMlb=active.map(t=>({...t,mlb:mTeams[String(t.team_id)]||mTeams[t.team_id]||null}));
+ const topBy=(fn,dir,fmt)=>[...withMlb].filter(t=>fn(t)!=null).sort((a,b)=>(fn(b)-fn(a))*dir).slice(0,3).map(t=>`<tr class="${sel.includes(t.abbreviation)?'sel':''}"><td>${t.abbreviation}</td><td>${fmt(fn(t))}</td></tr>`).join('');
+ const offRows=topBy(t=>t.mlb&&t.mlb.ops!=null?t.mlb.ops:t.runs_scored/G(t),1,v=>v.toFixed(3).replace(/^0/,''));
+ const pitRows=topBy(t=>t.mlb&&t.mlb.era!=null?t.mlb.era:t.runs_allowed/G(t),-1,v=>v.toFixed(2));
+ const defRows=topBy(t=>t.mlb&&t.mlb.fielding_pct!=null?t.mlb.fielding_pct:null,1,v=>v.toFixed(3).replace(/^0/,''));
+ const ldr=(MLB&&MLB.leaders)||{};
+ const fmtPlayers=list=>(list||[]).slice(0,3).map(p=>`<tr><td>${p.player}</td><td>${p.ops!=null?p.ops.toFixed(3).replace(/^0/,''):p.hr!=null?p.hr:p.era!=null?p.era.toFixed(2):'–'}</td></tr>`).join('');
+ const opsRows=fmtPlayers(ldr.top_ops);
+ const hrRows=fmtPlayers(ldr.top_hr);
+ const eraRows=fmtPlayers(ldr.best_era);
+ el.innerHTML=`<div class="sec-head"><h2>Club &amp; Player Leaders</h2><span class="sec-sub">MLB Stats API season totals &amp; qualified leaders</span></div>`+
   `<div class="leaders-grid">`+
-  `<div class="ldr-box"><h3><span>Team Offense</span><a class="inline-link" href="offense.html${qs()}">More →</a></h3><table><tr><th>Club</th><th>Runs/G</th></tr>${offRows}</table><p class="note">OPS / OPS+ not in free feed.</p></div>`+
-  `<div class="ldr-box"><h3><span>Team Pitching</span><a class="inline-link" href="pitching.html${qs()}">More →</a></h3><table><tr><th>Club</th><th>RA/G</th></tr>${pitRows}</table><p class="note">ERA, FIP, ERA+ not in free feed.</p></div>`+
-  `<div class="ldr-box"><h3><span>Defense &amp; Baserunning</span><a class="inline-link" href="gameflow.html${qs()}">More →</a></h3><table><tr><th>Club</th><th>Errors/G</th></tr>${defRows}</table><p class="note">DRS &amp; BsR not in free feed${brRows?' (see Game Flow for scoring innings %)':''}.</p></div>`+
-  `<div class="ldr-box"><h3><span>Individual Leaders</span><span class="tier-pill">Pipeline gap</span></h3><p class="note">Player-level WAR, wRC+, and ERA+ require a player-stats data source (free BALLDONTLIE covers teams and game scores only).</p></div>`+
+  `<div class="ldr-box"><h3><span>Club OPS</span><a class="inline-link" href="offense.html${qs()}">Offense →</a></h3><table><tr><th>Club</th><th>OPS</th></tr>${offRows}</table></div>`+
+  `<div class="ldr-box"><h3><span>Club ERA</span><a class="inline-link" href="pitching.html${qs()}">Pitching →</a></h3><table><tr><th>Club</th><th>ERA</th></tr>${pitRows}</table></div>`+
+  `<div class="ldr-box"><h3><span>Club Fielding %</span><a class="inline-link" href="gameflow.html${qs()}">Game Flow →</a></h3><table><tr><th>Club</th><th>FLD%</th></tr>${defRows||'<tr><td colspan="2">–</td></tr>'}</table></div>`+
+  `<div class="ldr-box"><h3><span>Player Leaders</span><span class="tier-pill">Qualified</span></h3>`+
+  `${opsRows?`<p class="note">Top OPS</p><table>${opsRows}</table>`:''}`+
+  `${hrRows?`<p class="note">Top HR</p><table>${hrRows}</table>`:''}`+
+  `${eraRows?`<p class="note">Best ERA</p><table>${eraRows}</table>`:''}`+
+  `${!opsRows&&!hrRows&&!eraRows?'<p class="note">Run fetch_mlb_stats.py to populate player leaders.</p>':''}</div>`+
   `</div>`;
 }
 
@@ -313,9 +327,17 @@ function digest(R,heading,note,extra){
  if($('#means'))$('#means').innerHTML=`<h2>What it means for the season</h2><div class="two"><div>${R.movers.up.length||R.movers.down.length||!extra?mv('Gained the most playoff odds',R.movers.up)+mv('Lost the most',R.movers.down):extra}</div><div><h3>Playoff picture</h3>${['American','National'].map(l=>`<p class="note">${l} League</p><table>${pic(l)}</table>`).join('')}<p><a class="btn" href="race.html${qs()}">See how the race unfolded →</a></p></div></div><p class="note">${note}</p>`;
 }
 
+async function loadMlbStats(){
+ for(const u of [`data/mlb_stats_${season}.json`,'data/mlb_stats.json']){
+  try{const r=await fetch(u);if(r.ok)return await r.json()}catch(e){}
+ }
+ return null;
+}
+
 async function home(){
  const R=RR,a=(D.standings&&D.standings.seasons&&D.standings.seasons[season])||{};
  let A=null;try{A=await loadArchive()}catch(e){A=null}
+ MLB=await loadMlbStats();
  if($('#asof'))$('#asof').textContent=`Season ${season} · through ${a.as_of||'n/a'}${a.complete?' (final)':''}`;
  if(R&&Array.isArray(R.games)&&$('#scores')){
   $('#scores').innerHTML=R.games.map(g=>`<span class="sc"><b class="${g.winner==='away'?'w':''}">${g.away.abbr} ${g.away_runs}</b> @ <b class="${g.winner==='home'?'w':''}">${g.home.abbr} ${g.home_runs}</b></span>`).join('')||'<span class="note">No games.</span>';
@@ -347,7 +369,7 @@ async function archive(){const A=await loadArchive();
  const days=Object.keys(A.days).sort(),inp=$('#day');inp.min=days[0];inp.max=days[days.length-1];let cur=days.includes(P.get('date'))?P.get('date'):days[days.length-1];$('#asof').textContent=`Season ${season} archive · ${days.length} game days`;
  function show(){const i=days.indexOf(cur);inp.value=cur;$('#prev').disabled=i===0;$('#next').disabled=i===days.length-1;history.replaceState(null,'','?'+new URLSearchParams({...(sel.length?{teams:sel.join(',')}:{}),season,date:cur}));
   digest(fromArchive(A,cur),new Date(cur+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric',year:'numeric'}),'Odds changes are measured from the previous game day. Archive odds use 3,000 simulations, so changes of a point or two are mostly noise.')}
- $('#prev').onclick=()=>{cur=days[days.indexOf(cur)-1];show()};$('#next').onclick=()=>{cur=days[days.indexOf(cur)+1];show()};
+ $('#prev').onclick=()=>{cur=days[days.indexOf(cur)-1];show()};$('#next').onclick=()=>{cur=days[days.length-1];show()};
  inp.onchange=()=>{const f=days.filter(x=>x<=inp.value);cur=f.length?f[f.length-1]:days[0];show()};show()}
 async function race(){const A=await loadArchive();if(!A){$('#digest').innerHTML='<p class="note">The archive for this season is not built yet. Run the workflow with build_archive ticked.</p>';return}
  const days=Object.keys(A.days).sort(),last=days[days.length-1],R=fromArchive(A,last),ids=new Map(A.meta.ids.map((id,i)=>[id,i])),dates=sampleDays(days,7),fin=A.days[last];
