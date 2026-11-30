@@ -108,36 +108,39 @@ function oddsProb(t){
  const ro=RR&&RR.odds&&RR.odds[t.team_id];return ro&&ro.after!=null?ro.after:null;
 }
 
-function renderStateOfMlb(a,A){
+function priorBaselineRpg(){
+ const prior=Object.keys((D.standings&&D.standings.seasons)||{}).filter(k=>k<season&&D.standings.seasons[k].complete);
+ if(!prior.length)return null;
+ let runs=0,games=0;
+ prior.forEach(k=>{const ts=D.standings.seasons[k].teams||[];runs+=ts.reduce((s,t)=>s+(t.runs_scored||0),0);games+=ts.reduce((s,t)=>s+(t.games||0),0)});
+ return games?runs/games:null;
+}
+
+function renderStateOfMlb(a){
  const el=$('#state-mlb');if(!el)return;
  const active=rows().filter(t=>t.games>0);
- const totalGames=Math.round(active.reduce((s,t)=>s+(t.games||0),0)/2);
+ const totalTeamGames=active.reduce((s,t)=>s+(t.games||0),0);
+ const totalGames=Math.round(totalTeamGames/2);
  const totalRuns=active.reduce((s,t)=>s+(t.runs_scored||0),0);
- const runsPerGame=totalGames?totalRuns/totalGames:null;
+ const runsPerTeamGame=totalTeamGames?totalRuns/totalTeamGames:null;
+ const baseRpg=priorBaselineRpg();
+ let rpgNote='Per team per game';
+ if(runsPerTeamGame!=null&&baseRpg!=null){
+  const diff=((runsPerTeamGame-baseRpg)/baseRpg)*100;
+  rpgNote=`${diff>=0?'▲ +':'▼ '}${Math.abs(diff).toFixed(1)}% vs. prior seasons (${baseRpg.toFixed(2)})`;
+ }
  const oneRunGames=Math.round(active.reduce((s,t)=>s+(t.one_run_wins||0)+(t.one_run_losses||0),0)/2);
  const closePct=totalGames?100*(oneRunGames/totalGames):null;
- const extraGames=Math.round(active.reduce((s,t)=>s+(t.extra_wins||0)+(t.extra_losses||0),0)/2);
- const extraPct=totalGames?100*(extraGames/totalGames):null;
- const homeWins=active.reduce((s,t)=>s+(t.home_wins||0),0);
- const hasHomeWins=active.some(t=>typeof t.home_wins==='number');
- const homePct=hasHomeWins&&totalGames?100*(homeWins/totalGames):null;
  const dateLabel=a.as_of?fmtD(a.as_of):'n/a';
  const cards=[
-  ['Runs / game',runsPerGame!=null?runsPerGame.toFixed(2):'–','Historical baseline not yet in pipeline'],
-  ['Close-game % (1-run)',closePct!=null?closePct.toFixed(1)+'%':'–','Share of played games'],
-  ['Extra-inning %',extraPct!=null?extraPct.toFixed(1)+'%':'–','Share of played games'],
-  ['Home win %',homePct!=null?homePct.toFixed(1)+'%':'–',hasHomeWins?'Home wins / games':'Not in standings schema'],
-  ['HR / game',null,'Not in free data source'],
-  ['AVG / K%',null,'Not in free data source']
+  ['Runs / game',runsPerTeamGame!=null?runsPerTeamGame.toFixed(2):'–',rpgNote],
+  ['Home runs / game',null,'Requires box-score/stats feed'],
+  ['Batting average',null,'Requires box-score/stats feed'],
+  ['Strikeout rate',null,'Requires box-score/stats feed'],
+  ['Close-game %',closePct!=null?closePct.toFixed(1)+'%':'–','Games decided by 1 run']
  ];
  el.innerHTML=`<div class="sec-head"><h2>The State of MLB</h2><span class="sec-sub">Through ${dateLabel} · ${totalGames} games played${a.complete?' (final)':''}</span></div>`+
-  `<div class="snap-grid">${cards.map(([l,v,b])=>`<div class="snap-card"><span class="lbl">${l}</span><span class="val">${v==null?'–':v}</span><span class="base">${b}</span></div>`).join('')}</div>`+
-  (A&&A.days?`<div class="cv"><canvas id="stateTrend"></canvas></div><p class="note">Recent daily game slate volume from the season archive.</p>`:`<p class="note">League trend chart appears when archive data is available for ${season}.</p>`);
- if(A&&A.days){
-  const days=Object.keys(A.days).sort().slice(-30);
-  mk('stateTrend',{type:'line',data:{labels:days.map(fmtD),datasets:[{label:'Games / day',data:days.map(d=>((A.days[d]&&A.days[d].g)||[]).length),borderColor:'#1E3A8A',backgroundColor:'rgba(30,58,138,.12)',fill:true,pointRadius:2,borderWidth:2,tension:.25}]},
-   options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
- }
+  `<div class="snap-grid">${cards.map(([l,v,b])=>`<div class="snap-card"><span class="lbl">${l}</span><span class="val">${v==null?'–':v}</span><span class="base">${b}</span></div>`).join('')}</div>`;
 }
 
 function renderPennantPicture(){
@@ -160,20 +163,31 @@ function renderPennantPicture(){
 function renderBigPicture(R,a){
  const el=$('#big-picture');if(!el)return;
  const active=rows().filter(t=>t.games>0);
- const luckiest=[...active].sort((x,y)=>(y.luck??-99)-(x.luck??-99))[0];
- const unluckiest=[...active].sort((x,y)=>(x.luck??99)-(y.luck??99))[0];
  const getScore=t=>{const s=sc(t);return s&&s.score!=null?Number(s.score):-1};
  const topScore=[...active].sort((x,y)=>getScore(y)-getScore(x))[0];
- let headline='Pennant Math tracks strength, luck, and close-game trends across all 30 clubs.',detail='Open Strength & Luck or Close Games to inspect individual club trajectories.';
+ const secondScore=[...active].sort((x,y)=>getScore(y)-getScore(x))[1];
+ const luckiest=[...active].sort((x,y)=>(y.luck??-99)-(x.luck??-99))[0];
+ const unluckiest=[...active].sort((x,y)=>(x.luck??99)-(y.luck??99))[0];
+ const bestRd=[...active].sort((x,y)=>(y.run_diff??-999)-(x.run_diff??-999))[0];
+ const bullets=[];
+ if(topScore){
+  const gap=secondScore?getScore(topScore)-getScore(secondScore):null;
+  bullets.push(`<b>Top of the board:</b> ${topScore.name} (${rec(topScore.wins,topScore.losses)}) lead MLB in Pennant Score at ${getScore(topScore).toFixed(0)}${gap!=null&&gap>0?`, ${gap.toFixed(0)} points ahead of ${secondScore.name}`:''}${bestRd?`, with ${bestRd.name} pacing the league in run differential (${f1(bestRd.run_diff)})`:''}.`);
+ }
+ if(luckiest&&unluckiest){
+  bullets.push(`<b>Luck extremes:</b> ${luckiest.name} have outperformed their run differential by ${f1(luckiest.luck)} wins, while ${unluckiest.name} sit ${f1(unluckiest.luck)} wins behind expected performance.`);
+ }
  if(R&&R.summary&&R.summary.biggest_upset){
   const u=R.summary.biggest_upset;
-  headline=`${u.winner} posted the biggest upset in the latest recap over ${u.loser} (${pc(u.p_winner)} pre-game chance).`;
-  detail=topScore?`${topScore.name} sits atop Pennant Score (${num((sc(topScore)||{}).score,0)}), while ${luckiest?`${luckiest.name} (${f1(luckiest.luck)} luck)`:'–'} and ${unluckiest?`${unluckiest.name} (${f1(unluckiest.luck)} luck)`:'–'} mark the largest luck gaps.`:'';
- }else if(luckiest&&unluckiest){
-  headline=`${luckiest.name} (${f1(luckiest.luck)} luck) and ${unluckiest.name} (${f1(unluckiest.luck)} luck) frame the widest actual-vs.-expected gaps.`;
-  detail=topScore?`${topScore.name} leads Pennant Score (${num((sc(topScore)||{}).score,0)}) through ${a.as_of||'the latest update'}.`:'';
+  bullets.push(`<b>Latest slate shock:</b> ${u.winner} defeated ${u.loser} despite entering with just a ${pc(u.p_winner)} pre-game win probability.`);
+ }else{
+  const highZ=[...active].filter(t=>Math.abs(t.one_run_z||0)>=1.5).sort((x,y)=>Math.abs(y.one_run_z)-Math.abs(x.one_run_z))[0];
+  if(highZ){
+   bullets.push(`<b>Close-game regression watch:</b> ${highZ.name} (${rec(highZ.one_run_wins,highZ.one_run_losses)} in 1-run games, z = ${f1(highZ.one_run_z)}) show the sharpest one-run divergence through ${a.as_of||'the latest update'}.`);
+  }
  }
- el.innerHTML=`<div class="callout-kicker">The Big Picture</div><p class="callout-lead">${headline}</p><p class="note">${detail}</p>`;
+ el.innerHTML=`<div class="callout-kicker">The Big Picture · Three Things to Know</div>`+
+  `<ul class="bp-list">${bullets.map(b=>`<li>${b}</li>`).join('')}</ul>`;
 }
 
 function renderCompetitive(A){
@@ -182,24 +196,22 @@ function renderCompetitive(A){
  const totalGames=Math.round(active.reduce((s,t)=>s+(t.games||0),0)/2);
  const oneRun=Math.round(active.reduce((s,t)=>s+(t.one_run_wins||0)+(t.one_run_losses||0),0)/2);
  const extras=Math.round(active.reduce((s,t)=>s+(t.extra_wins||0)+(t.extra_losses||0),0)/2);
+ const extraPct=totalGames?((extras/totalGames)*100).toFixed(1)+'%':'–';
  const comebacks=active.reduce((s,t)=>s+(t.comeback_wins||0),0);
- const blowouts=Math.round(active.reduce((s,t)=>s+(t.blowout_wins||0)+(t.blowout_losses||0),0)/2);
- const closePct=totalGames?((oneRun/totalGames)*100).toFixed(1)+'%':'–';
+ const comebackPct=totalGames?((comebacks/totalGames)*100).toFixed(1)+'%':'–';
+ let avgMargin=null;
+ if(A&&A.days){
+  let marginSum=0,marginGames=0;
+  Object.values(A.days).forEach(d=>(d.g||[]).forEach(g=>{if(typeof g[2]==='number'&&typeof g[3]==='number'&&!(g[6]||[]).includes('postseason')){marginSum+=Math.abs(g[3]-g[2]);marginGames++}}));
+  if(marginGames)avgMargin=marginSum/marginGames;
+ }
  el.innerHTML=`<div class="sec-head"><h2>How Competitive Is Baseball?</h2><a class="inline-link" href="closegames.html${qs()}">Close Games analysis →</a></div>`+
   `<div class="snap-grid">`+
-  `<div class="snap-card"><span class="lbl">Close-game % (1-run)</span><span class="val">${closePct}</span><span class="base">${oneRun} one-run games</span></div>`+
-  `<div class="snap-card"><span class="lbl">Extra-inning games</span><span class="val">${extras}</span><span class="base">${totalGames?((extras/totalGames)*100).toFixed(1)+'% of games':'–'}</span></div>`+
-  `<div class="snap-card"><span class="lbl">Comeback wins</span><span class="val">${comebacks}</span><span class="base">Trailing after 6 innings</span></div>`+
-  `<div class="snap-card"><span class="lbl">Blowout games (5+ runs)</span><span class="val">${blowouts}</span><span class="base">Avg winning margin deferred</span></div>`+
-  `</div>`+
-  (A&&A.days?`<div class="cv"><canvas id="compTrend"></canvas></div><p class="note">One-run and extra-inning game counts across recent archive dates.</p>`:'');
- if(A&&A.days){
-  const days=Object.keys(A.days).sort().slice(-25);
-  mk('compTrend',{type:'line',data:{labels:days.map(fmtD),datasets:[
-   {label:'One-run',data:days.map(d=>((A.days[d]&&A.days[d].g)||[]).filter(g=>(g[6]||[]).includes('one_run')).length),borderColor:'#1E3A8A',pointRadius:2,borderWidth:2,tension:.2},
-   {label:'Extra innings',data:days.map(d=>((A.days[d]&&A.days[d].g)||[]).filter(g=>(g[6]||[]).includes('extras')).length),borderColor:'#d62728',pointRadius:2,borderWidth:2,tension:.2}
-  ]},options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
- }
+  `<div class="snap-card"><span class="lbl">Average winning margin</span><span class="val">${avgMargin!=null?avgMargin.toFixed(2)+' runs':'–'}</span><span class="base">${avgMargin!=null?'Regular-season games':'Available when archive is built'}</span></div>`+
+  `<div class="snap-card"><span class="lbl">Games decided by 1 run</span><span class="val">${oneRun}</span><span class="base">Total one-run decisions</span></div>`+
+  `<div class="snap-card"><span class="lbl">Comeback-win %</span><span class="val">${comebackPct}</span><span class="base">${comebacks} wins after trailing thru 6</span></div>`+
+  `<div class="snap-card"><span class="lbl">Extra-inning %</span><span class="val">${extraPct}</span><span class="base">${extras} extra-inning games</span></div>`+
+  `</div>`;
 }
 
 function renderStrengthLuck(){
@@ -213,15 +225,33 @@ function renderStrengthLuck(){
  const yMin=ys.length?Math.min(...ys)-yPad:-10,yMax=ys.length?Math.max(...ys)+yPad:10;
  const xMid=(xMin+xMax)/2;
  el.innerHTML=`<div class="sec-head"><h2>Strength vs. Luck</h2><a class="inline-link" href="strength.html${qs()}">Full Strength &amp; Luck page →</a></div>`+
-  `<p class="note">Upper-right = Good + Lucky; upper-left = Bad + Lucky; lower-right = Good + Unlucky; lower-left = Bad + Unlucky (Luck = actual minus expected wins).</p>`+
+  `<p class="note">Each dot represents one MLB club. Moving right indicates stronger underlying performance (${hasScore?'Pennant Score':'expected win %'}), while moving up or down measures Luck—the gap between actual wins and Pythagorean expected wins. Clubs above the dashed zero line have banked more wins than their run differential suggests; clubs below it have underperformed their underlying play.</p>`+
   `<div class="cv-lg"><canvas id="homeQuad"></canvas></div>`;
  mk('homeQuad',{type:'scatter',data:{datasets:[
   {label:'Clubs',data:pts.filter(p=>!p.sel),backgroundColor:pts.filter(p=>!p.sel).map(p=>p.y>=0?'rgba(21,115,71,.78)':'rgba(180,35,24,.78)'),pointRadius:5},
   {label:'Selected',data:pts.filter(p=>p.sel),backgroundColor:'#1E3A8A',pointRadius:7},
   {type:'line',label:'Zero luck',data:[{x:xMin,y:0},{x:xMax,y:0}],borderColor:'#667085',borderDash:[4,4],pointRadius:0,borderWidth:1.2},
   {type:'line',label:'Midpoint',data:[{x:xMid,y:yMin},{x:xMid,y:yMax}],borderColor:'#cbd5e1',borderDash:[2,4],pointRadius:0,borderWidth:1}
- ]},options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw&&c.raw.label?`${c.raw.name} (${c.raw.label}): X ${c.raw.x.toFixed(1)}, Luck ${f1(c.raw.y)}`:''}}},
+ ]},options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw&&c.raw.label?`${c.raw.name} (${c.raw.label}): Strength ${c.raw.x.toFixed(1)}, Luck ${f1(c.raw.y)}`:''}}},
   scales:{x:{min:xMin,max:xMax,title:{display:true,text:hasScore?'Pennant Score (0–100)':'Expected Win % (scaled)'}},y:{min:yMin,max:yMax,title:{display:true,text:'Luck (Actual Wins − Expected Wins)'}}}}});
+}
+
+function renderTeamLeaders(){
+ const el=$('#team-leaders');if(!el)return;
+ const active=rows().filter(t=>t.games>0);
+ if(!active.length)return;
+ const topBy=(fn,dir,fmt)=>[...active].sort((a,b)=>(fn(b)-fn(a))*dir).slice(0,3).map(t=>`<tr class="${sel.includes(t.abbreviation)?'sel':''}"><td>${t.abbreviation}</td><td>${fmt(fn(t))}</td></tr>`).join('');
+ const offRows=topBy(t=>t.runs_scored/G(t),1,v=>v.toFixed(2));
+ const pitRows=topBy(t=>t.runs_allowed/G(t),-1,v=>v.toFixed(2));
+ const defRows=topBy(t=>t.errors/G(t),-1,v=>v.toFixed(3));
+ const brRows=LG(active[0])?topBy(t=>100*t.scoring_innings/Math.max(1,t.innings_batted),1,v=>v.toFixed(1)+'%'):'';
+ el.innerHTML=`<div class="sec-head"><h2>Club &amp; Player Leaders</h2><span class="sec-sub">Available free pipeline metrics · advanced rate/player stats noted below</span></div>`+
+  `<div class="leaders-grid">`+
+  `<div class="ldr-box"><h3><span>Team Offense</span><a class="inline-link" href="offense.html${qs()}">More →</a></h3><table><tr><th>Club</th><th>Runs/G</th></tr>${offRows}</table><p class="note">OPS / OPS+ not in free feed.</p></div>`+
+  `<div class="ldr-box"><h3><span>Team Pitching</span><a class="inline-link" href="pitching.html${qs()}">More →</a></h3><table><tr><th>Club</th><th>RA/G</th></tr>${pitRows}</table><p class="note">ERA, FIP, ERA+ not in free feed.</p></div>`+
+  `<div class="ldr-box"><h3><span>Defense &amp; Baserunning</span><a class="inline-link" href="gameflow.html${qs()}">More →</a></h3><table><tr><th>Club</th><th>Errors/G</th></tr>${defRows}</table><p class="note">DRS &amp; BsR not in free feed${brRows?' (see Game Flow for scoring innings %)':''}.</p></div>`+
+  `<div class="ldr-box"><h3><span>Individual Leaders</span><span class="tier-pill">Pipeline gap</span></h3><p class="note">Player-level WAR, wRC+, and ERA+ require a player-stats data source (free BALLDONTLIE covers teams and game scores only).</p></div>`+
+  `</div>`;
 }
 
 function renderTodaysGames(R){
@@ -235,25 +265,23 @@ function renderTodaysGames(R){
    const hi=sel.includes(g.home.abbr)||sel.includes(g.away.abbr);
    const winProb=g.p_winner!=null?`Pre-game ${pc(g.p_winner)}`:'';
    return `<div class="g-row ${hi?'sel':''}"><div><b>${g.away.abbr}</b> ${g.away_runs} @ <b>${g.home.abbr}</b> ${g.home_runs}<br>${tags(g)}</div><div class="g-meta">${g.innings>9?g.innings+' inn':((R.meta&&R.meta.season_complete)?'Final':'Recap')}${winProb?'<br>'+winProb:''}</div></div>`;
-  }).join('')}</div>`+
-  `<p class="note">Start times for unplayed games are not included in the recap payload; browse past slates in Scoreboard.</p>`;
+  }).join('')}</div>`;
 }
 
 function renderNumbersWorth(a){
  const el=$('#numbers-worth');if(!el)return;
  const active=rows().filter(t=>t.games>0);
  const totalGames=Math.round(active.reduce((s,t)=>s+(t.games||0),0)/2);
- const comebacks=active.reduce((s,t)=>s+(t.comeback_wins||0),0);
- const comebackRate=totalGames?((comebacks/totalGames)*100).toFixed(1)+'%':'–';
  const homeWins=active.reduce((s,t)=>s+(t.home_wins||0),0);
  const hasHomeWins=active.some(t=>typeof t.home_wins==='number');
  const homeRate=hasHomeWins&&totalGames?((homeWins/totalGames)*100).toFixed(1)+'%':'–';
+ const shutouts=active.reduce((s,t)=>s+(t.shutouts_pitched||0),0);
  const flaggedOneRun=active.filter(t=>Math.abs(t.one_run_z||0)>=1.5).length;
  const tightRace=active.filter(t=>{const p=oddsProb(t);return p!=null&&p>=0.15&&p<=0.85}).length;
  const tiles=[
   [totalGames,'MLB games played'],
-  [comebackRate,'Comeback-win rate'],
-  [homeRate,'Home win rate'],
+  [homeRate,'Home win percentage'],
+  [shutouts,'Shutouts pitched'],
   [flaggedOneRun,'Teams with |1-run z| ≥ 1.5'],
   [tightRace,'Clubs between 15%–85% PO odds']
  ];
@@ -293,11 +321,12 @@ async function home(){
   $('#scores').innerHTML=R.games.map(g=>`<span class="sc"><b class="${g.winner==='away'?'w':''}">${g.away.abbr} ${g.away_runs}</b> @ <b class="${g.winner==='home'?'w':''}">${g.home.abbr} ${g.home_runs}</b></span>`).join('')||'<span class="note">No games.</span>';
  }else if($('#scoreRow')){$('#scoreRow').hidden=true}
  const safe=fn=>{try{fn()}catch(e){}};
- safe(()=>renderStateOfMlb(a,A));
+ safe(()=>renderStateOfMlb(a));
  safe(()=>renderPennantPicture());
  safe(()=>renderBigPicture(R,a));
  safe(()=>renderCompetitive(A));
  safe(()=>renderStrengthLuck());
+ safe(()=>renderTeamLeaders());
  safe(()=>renderTodaysGames(R));
  safe(()=>renderNumbersWorth(a));
  safe(()=>renderExplore());
